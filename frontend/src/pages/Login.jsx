@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -66,6 +66,11 @@ export default function Login() {
                 <p className="text-center text-gray-500 text-sm mt-6">
                     Default: admin@securegate.com / Admin@1234
                 </p>
+                <div className="text-center mt-3">
+                    <Link to="/visitor/login" className="text-blue-400 hover:text-blue-300 text-sm font-medium transition">
+                        🚶 Visitor Self-Service Portal →
+                    </Link>
+                </div>
             </div>
         </div>
     );

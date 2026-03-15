@@ -3,6 +3,7 @@ const Employee = require('../models/Employee');
 const { getMonthlyAttendance } = require('../services/attendanceService');
 const { createAuditLog } = require('../utils/auditLogger');
 const { createNotification } = require('../services/notificationService');
+const { getScopeFilter } = require('../utils/scopeFilter');
 
 const getAttendanceLogs = async (req, res, next) => {
     try {
@@ -16,6 +17,15 @@ const getAttendanceLogs = async (req, res, next) => {
             if (from) filter.date.$gte = new Date(from);
             if (to) filter.date.$lte = new Date(to);
         }
+
+        // Data scoping: Employee sees only own attendance
+        const role = req.user.role?.name;
+        if (role === 'Employee') {
+            const emp = await Employee.findOne({ userId: req.user._id });
+            if (emp) filter.employee = emp._id;
+            else return res.json({ logs: [], pagination: { total: 0, page: 1, pages: 0 } });
+        }
+
         const total = await AttendanceLog.countDocuments(filter);
         const logs = await AttendanceLog.find(filter)
             .populate({ path: 'employee', populate: { path: 'userId', select: 'name email' } })

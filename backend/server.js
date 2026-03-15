@@ -55,6 +55,7 @@ app.use('/api/scheduling', require('./routes/shifts'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/audit', require('./routes/audit'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/visitor', require('./routes/visitorPortal'));
 
 // Health check
 app.get('/api/health', (req, res) => {

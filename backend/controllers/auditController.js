@@ -12,6 +12,13 @@ const getAuditLogs = async (req, res, next) => {
             if (from) filter.timestamp.$gte = new Date(from);
             if (to) filter.timestamp.$lte = new Date(to);
         }
+
+        // Data scoping: non-admin users see only their own audit trail
+        const role = req.user.role?.name;
+        if (role !== 'Super Admin' && role !== 'Admin') {
+            filter.actor = req.user._id;
+        }
+
         const total = await AuditLog.countDocuments(filter);
         const logs = await AuditLog.find(filter)
             .populate({ path: 'actor', select: 'name email' })

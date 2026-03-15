@@ -8,6 +8,7 @@ require('dotenv').config();
 const Role = require('../models/Role');
 const User = require('../models/User');
 const Employee = require('../models/Employee');
+const Visitor = require('../models/Visitor');
 const Shift = require('../models/Shift');
 const AccessZone = require('../models/AccessZone');
 
@@ -19,6 +20,7 @@ const accounts = [
     { name: 'Receptionist', email: 'reception@securegate.com', password: 'Reception@1234', roleName: 'Receptionist' },
     { name: 'Employee User', email: 'employee@securegate.com', password: 'Employee@1234', roleName: 'Employee' },
     { name: 'Visitor Host', email: 'host@securegate.com', password: 'Host@1234', roleName: 'Visitor Host' },
+    { name: 'Demo Visitor', email: 'visitor@securegate.com', password: 'Visitor@1234', roleName: 'Visitor' },
 ];
 
 const empDetails = {
@@ -56,8 +58,8 @@ async function main() {
             const exists = await User.findOne({ email: acc.email });
             if (exists) {
                 skipped.push(acc.email);
-                // Still ensure employee record exists for non-Super Admin
-                if (acc.roleName !== 'Super Admin' && empDetails[acc.roleName]) {
+                // Ensure employee record for non-Super Admin, non-Visitor
+                if (acc.roleName !== 'Super Admin' && acc.roleName !== 'Visitor' && empDetails[acc.roleName]) {
                     const empExists = await Employee.findOne({ userId: exists._id });
                     if (!empExists) {
                         const d = empDetails[acc.roleName];
@@ -71,6 +73,24 @@ async function main() {
                         console.log(`  📋 Created employee record for existing user: ${acc.email}`);
                     }
                 }
+                // Ensure visitor record for Visitor role
+                if (acc.roleName === 'Visitor') {
+                    const visitorExists = await Visitor.findOne({ email: acc.email });
+                    if (!visitorExists) {
+                        await Visitor.create({
+                            name: acc.name, phone: '+91 9999900000', email: acc.email,
+                            company: 'Self-Registered Visitor', idType: 'Aadhar', idNumber: '0000-0000-0000',
+                            linkedUserId: exists._id
+                        });
+                        console.log(`  📋 Created visitor record for existing user: ${acc.email}`);
+                    }
+                }
+                continue;
+            }
+
+            if (!roleMap[acc.roleName]) {
+                console.log(`  ⚠️  Role ${acc.roleName} not found — skipping ${acc.email}`);
+                skipped.push(acc.email);
                 continue;
             }
 
@@ -82,8 +102,8 @@ async function main() {
                 passwordHash: hash, role: roleMap[acc.roleName], isActive: true
             });
 
-            // Create employee record for non-Super Admin
-            if (acc.roleName !== 'Super Admin' && empDetails[acc.roleName]) {
+            // Create employee record for applicable roles
+            if (acc.roleName !== 'Super Admin' && acc.roleName !== 'Visitor' && empDetails[acc.roleName]) {
                 const d = empDetails[acc.roleName];
                 await Employee.create({
                     userId: user._id, employeeId: d.empId,
@@ -94,19 +114,28 @@ async function main() {
                 });
             }
 
+            // Create visitor record for Visitor role
+            if (acc.roleName === 'Visitor') {
+                await Visitor.create({
+                    name: acc.name, phone: '+91 9999900000', email: acc.email,
+                    company: 'Self-Registered Visitor', idType: 'Aadhar', idNumber: '0000-0000-0000',
+                    linkedUserId: user._id
+                });
+            }
+
             created.push(acc.email);
         }
 
-        console.log('\n╔══════════════════════════════════════════════════════════════╗');
-        console.log('║                    DEMO CREDENTIALS                          ║');
-        console.log('╠══════════════════════════════════════════════════════════════╣');
+        console.log('\n╔══════════════════════════════════════════════════════════════════╗');
+        console.log('║                        DEMO CREDENTIALS                         ║');
+        console.log('╠══════════════════════════════════════════════════════════════════╣');
         for (const acc of accounts) {
             const status = skipped.includes(acc.email) ? '(exists)' : '✅ NEW';
-            console.log(`║  ${acc.roleName.padEnd(15)} ${acc.email.padEnd(30)} ${acc.password.padEnd(15)} ${status}`);
+            console.log(`║  ${acc.roleName.padEnd(15)} ${acc.email.padEnd(30)} ${acc.password.padEnd(16)} ${status}`);
         }
-        console.log('╠══════════════════════════════════════════════════════════════╣');
+        console.log('╠══════════════════════════════════════════════════════════════════╣');
         console.log(`║  Created: ${created.length}  |  Skipped: ${skipped.length}`);
-        console.log('╚══════════════════════════════════════════════════════════════╝\n');
+        console.log('╚══════════════════════════════════════════════════════════════════╝\n');
 
     } catch (error) {
         console.error('❌ Error:', error.message);

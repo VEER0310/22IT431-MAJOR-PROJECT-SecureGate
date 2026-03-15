@@ -18,6 +18,16 @@ import Reports from './pages/Reports';
 import AuditLogs from './pages/AuditLogs';
 import ReceptionKiosk from './pages/ReceptionKiosk';
 
+// Visitor Portal Pages
+import VisitorLogin from './pages/visitor/VisitorLogin';
+import VisitorRegister from './pages/visitor/VisitorRegister';
+import VisitorDashboard from './pages/visitor/VisitorDashboard';
+import VisitorRequestVisit from './pages/visitor/VisitorRequestVisit';
+import VisitorVisits from './pages/visitor/VisitorVisits';
+import VisitorVisitDetail from './pages/visitor/VisitorVisitDetail';
+import VisitorProfile from './pages/visitor/VisitorProfile';
+import VisitorNotifications from './pages/visitor/VisitorNotifications';
+
 const allRoles = ['Super Admin', 'Admin', 'HR', 'Security', 'Receptionist', 'Employee', 'Visitor Host'];
 const adminRoles = ['Super Admin', 'Admin'];
 const hrRoles = ['Super Admin', 'Admin', 'HR'];
@@ -30,6 +40,15 @@ function LayoutWrapper({ children, roles }) {
             <DashboardLayout>{children}</DashboardLayout>
         </ProtectedRoute>
     );
+}
+
+// Visitor route guard — only allows Visitor role
+function VisitorRoute({ children }) {
+    const { user, loading } = useAuth();
+    if (loading) return <div className="min-h-screen bg-gray-950 flex items-center justify-center"><div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>;
+    if (!user) return <Navigate to="/visitor/login" />;
+    if (user.role?.name !== 'Visitor') return <Navigate to="/dashboard" />;
+    return children;
 }
 
 export default function App() {
@@ -48,8 +67,22 @@ export default function App() {
 
     return (
         <Routes>
-            <Route path="/login" element={user ? <Navigate to="/dashboard" /> : <Login />} />
+            {/* Main Login */}
+            <Route path="/login" element={user ? (user.role?.name === 'Visitor' ? <Navigate to="/visitor/dashboard" /> : <Navigate to="/dashboard" />) : <Login />} />
 
+            {/* Visitor Portal — Public Routes */}
+            <Route path="/visitor/login" element={user?.role?.name === 'Visitor' ? <Navigate to="/visitor/dashboard" /> : <VisitorLogin />} />
+            <Route path="/visitor/register" element={<VisitorRegister />} />
+
+            {/* Visitor Portal — Protected Routes */}
+            <Route path="/visitor/dashboard" element={<VisitorRoute><VisitorDashboard /></VisitorRoute>} />
+            <Route path="/visitor/request-visit" element={<VisitorRoute><VisitorRequestVisit /></VisitorRoute>} />
+            <Route path="/visitor/visits" element={<VisitorRoute><VisitorVisits /></VisitorRoute>} />
+            <Route path="/visitor/visits/:id" element={<VisitorRoute><VisitorVisitDetail /></VisitorRoute>} />
+            <Route path="/visitor/profile" element={<VisitorRoute><VisitorProfile /></VisitorRoute>} />
+            <Route path="/visitor/notifications" element={<VisitorRoute><VisitorNotifications /></VisitorRoute>} />
+
+            {/* Admin/Employee Dashboard Routes */}
             <Route path="/dashboard" element={<LayoutWrapper roles={allRoles}><Dashboard /></LayoutWrapper>} />
             <Route path="/users" element={<LayoutWrapper roles={adminRoles}><Users /></LayoutWrapper>} />
             <Route path="/employees" element={<LayoutWrapper roles={hrRoles}><Employees /></LayoutWrapper>} />
@@ -66,7 +99,8 @@ export default function App() {
             <Route path="/audit" element={<LayoutWrapper roles={adminRoles}><AuditLogs /></LayoutWrapper>} />
             <Route path="/kiosk" element={<ProtectedRoute roles={receptionRoles}><ReceptionKiosk /></ProtectedRoute>} />
 
-            <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} />} />
+            {/* Default Routes */}
+            <Route path="/" element={<Navigate to={user ? (user.role?.name === 'Visitor' ? '/visitor/dashboard' : '/dashboard') : '/login'} />} />
             <Route path="*" element={<Navigate to="/" />} />
         </Routes>
     );

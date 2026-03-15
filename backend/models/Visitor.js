@@ -40,6 +40,32 @@ const visitorSchema = new mongoose.Schema({
         type: String,
         trim: true
     },
+    linkedUserId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    },
+    reputationScore: {
+        type: Number,
+        default: 100,
+        min: 0,
+        max: 100
+    },
+    isWatchlisted: {
+        type: Boolean,
+        default: false
+    },
+    watchlistReason: {
+        type: String,
+        trim: true
+    },
+    emergencyContact: {
+        type: String,
+        trim: true
+    },
+    designation: {
+        type: String,
+        trim: true
+    },
     visitHistory: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Visit'

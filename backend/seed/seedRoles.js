@@ -63,6 +63,14 @@ const defaultRoles = [
             'manage_visitors', 'manage_visits', 'approve_visitors', 'view_dashboard',
             'manage_notifications'
         ]
+    },
+    {
+        name: 'Visitor',
+        permissions: [
+            'visitor_self_service', 'request_visit', 'view_own_visits',
+            'self_checkin', 'self_checkout', 'view_own_badge',
+            'manage_notifications'
+        ]
     }
 ];
 
