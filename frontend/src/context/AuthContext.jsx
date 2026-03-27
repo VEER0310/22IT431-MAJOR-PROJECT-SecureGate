@@ -11,17 +11,17 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(() => {
-        const saved = localStorage.getItem('user');
+        const saved = sessionStorage.getItem('user');
         return saved ? JSON.parse(saved) : null;
     });
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const token = localStorage.getItem('accessToken');
+        const token = sessionStorage.getItem('accessToken');
         if (token && !user) {
             api.get('/auth/me')
-                .then(({ data }) => { setUser(data); localStorage.setItem('user', JSON.stringify(data)); })
-                .catch(() => { localStorage.clear(); setUser(null); })
+                .then(({ data }) => { setUser(data); sessionStorage.setItem('user', JSON.stringify(data)); })
+                .catch(() => { sessionStorage.clear(); setUser(null); })
                 .finally(() => setLoading(false));
         } else {
             setLoading(false);
@@ -30,9 +30,9 @@ export const AuthProvider = ({ children }) => {
 
     const login = useCallback(async (email, password) => {
         const { data } = await api.post('/auth/login', { email, password });
-        localStorage.setItem('accessToken', data.accessToken);
-        localStorage.setItem('refreshToken', data.refreshToken);
-        localStorage.setItem('user', JSON.stringify(data.user));
+        sessionStorage.setItem('accessToken', data.accessToken);
+        sessionStorage.setItem('refreshToken', data.refreshToken);
+        sessionStorage.setItem('user', JSON.stringify(data.user));
         setUser(data.user);
         return data;
     }, []);
@@ -44,10 +44,10 @@ export const AuthProvider = ({ children }) => {
 
     const logout = useCallback(async () => {
         try {
-            const refreshToken = localStorage.getItem('refreshToken');
+            const refreshToken = sessionStorage.getItem('refreshToken');
             await api.post('/auth/logout', { refreshToken });
         } catch (e) { /* ignore */ }
-        localStorage.clear();
+        sessionStorage.clear();
         setUser(null);
     }, []);
 

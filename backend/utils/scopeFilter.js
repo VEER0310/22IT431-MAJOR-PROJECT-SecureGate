@@ -11,17 +11,17 @@ const getScopeFilter = (user, module) => {
     switch (module) {
         case 'attendance':
             if (role === 'HR') return {}; // HR sees all attendance
-            return { 'employee.userId': userId }; // Employee sees only own
+            return { ownEmployeeOnly: true }; // Require controller to resolve Employee ID
 
         case 'visits':
             if (role === 'Security' || role === 'Receptionist') return {}; // See all visits
-            if (role === 'Visitor Host') return { host: userId }; // Hosts see their hosted visits
+            if (role === 'Employee') return { host: userId }; // Employees see their hosted visits
             if (role === 'Visitor') return {}; // Visitor controller handles own-only filtering
             return { host: userId }; // Employees see visits they're hosting
 
         case 'visitors':
             if (role === 'Security' || role === 'Receptionist') return {}; // See all visitors
-            if (role === 'Visitor Host') return {}; // Can see visitors for pre-registration
+            if (role === 'Employee') return {}; // Employees can see visitors to pre-register them
             return {}; // Default: all (controller should further filter)
 
         case 'audit':
@@ -56,7 +56,7 @@ const getDashboardScope = (user) => {
     return {
         showAllStats: ['Super Admin', 'Admin'].includes(role),
         showAttendance: ['Super Admin', 'Admin', 'HR', 'Employee'].includes(role),
-        showVisitors: ['Super Admin', 'Admin', 'Security', 'Receptionist', 'Visitor Host'].includes(role),
+        showVisitors: ['Super Admin', 'Admin', 'Security', 'Receptionist', 'Employee'].includes(role),
         showAccess: ['Super Admin', 'Admin', 'Security'].includes(role),
         showDevices: ['Super Admin', 'Admin', 'Security'].includes(role),
         showAudit: ['Super Admin', 'Admin'].includes(role),

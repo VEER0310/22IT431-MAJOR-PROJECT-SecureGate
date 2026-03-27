@@ -40,14 +40,25 @@ export default function Reports() {
     };
 
     const statusCounts = data.reduce((acc, item) => {
-        const status = item.status || 'unknown';
+        const status = item.status || item.eventType || 'unknown';
         acc[status] = (acc[status] || 0) + 1;
+        return acc;
+    }, {});
+
+    const dateCounts = data.reduce((acc, item) => {
+        const dateStr = new Date(item.date || item.scheduledIn || item.timestamp).toLocaleDateString();
+        acc[dateStr] = (acc[dateStr] || 0) + 1;
         return acc;
     }, {});
 
     const chartData = {
         labels: Object.keys(statusCounts),
         datasets: [{ data: Object.values(statusCounts), backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#3b82f6', '#f97316', '#ec4899'], borderWidth: 0 }]
+    };
+
+    const barData = {
+        labels: Object.keys(dateCounts).sort((a, b) => new Date(a) - new Date(b)),
+        datasets: [{ label: 'Volume', data: Object.keys(dateCounts).sort((a, b) => new Date(a) - new Date(b)).map(k => dateCounts[k]), backgroundColor: '#3b82f6', borderRadius: 4 }]
     };
 
     return (
@@ -64,7 +75,12 @@ export default function Reports() {
                     <span className="text-gray-400">to</span>
                     <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="input-field w-36" />
                     <button onClick={fetchReport} className="btn-primary" disabled={loading}>{loading ? 'Loading...' : 'Generate'}</button>
-                    {data.length > 0 && <button onClick={handleExport} className="btn-secondary">📥 CSV</button>}
+                    {data.length > 0 && (
+                        <>
+                            <button onClick={handleExport} className="btn-secondary flex items-center gap-1">📥 CSV</button>
+                            <button onClick={() => window.print()} className="btn-secondary flex items-center gap-1">🖨️ Print PDF</button>
+                        </>
+                    )}
                 </div>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -93,9 +109,13 @@ export default function Reports() {
                     </div>
                 </div>
                 <div>
-                    <div className="card p-4">
+                    <div className="card p-4 mb-6">
                         <h3 className="font-semibold mb-4">Status Distribution</h3>
                         {Object.keys(statusCounts).length > 0 ? <Doughnut data={chartData} options={{ plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af' } } }, cutout: '60%' }} /> : <p className="text-gray-400 text-center py-8">No data</p>}
+                    </div>
+                    <div className="card p-4">
+                        <h3 className="font-semibold mb-4">Volume Over Time</h3>
+                        {Object.keys(dateCounts).length > 0 ? <Bar data={barData} options={{ plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }} /> : <p className="text-gray-400 text-center py-8">No data</p>}
                     </div>
                 </div>
             </div>

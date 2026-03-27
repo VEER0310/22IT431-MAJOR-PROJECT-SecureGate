@@ -18,12 +18,14 @@ const getAttendanceLogs = async (req, res, next) => {
             if (to) filter.date.$lte = new Date(to);
         }
 
-        // Data scoping: Employee sees only own attendance
-        const role = req.user.role?.name;
-        if (role === 'Employee') {
+        // Data scoping using central helper
+        const scopeFilter = getScopeFilter(req.user, 'attendance');
+        if (scopeFilter.ownEmployeeOnly) {
             const emp = await Employee.findOne({ userId: req.user._id });
             if (emp) filter.employee = emp._id;
             else return res.json({ logs: [], pagination: { total: 0, page: 1, pages: 0 } });
+        } else {
+            Object.assign(filter, scopeFilter);
         }
 
         const total = await AttendanceLog.countDocuments(filter);
@@ -115,7 +117,17 @@ const approveCorrection = async (req, res, next) => {
 
 const getPendingCorrections = async (req, res, next) => {
     try {
-        const logs = await AttendanceLog.find({ correctionRequested: true, correctionApproved: false })
+        const filter = { correctionRequested: true, correctionApproved: false };
+        const scopeFilter = getScopeFilter(req.user, 'attendance');
+        if (scopeFilter.ownEmployeeOnly) {
+            const emp = await Employee.findOne({ userId: req.user._id });
+            if (emp) filter.employee = emp._id;
+            else return res.json([]);
+        } else {
+            Object.assign(filter, scopeFilter);
+        }
+
+        const logs = await AttendanceLog.find(filter)
             .populate({ path: 'employee', populate: { path: 'userId', select: 'name email' } })
             .sort({ updatedAt: -1 });
         res.json(logs);

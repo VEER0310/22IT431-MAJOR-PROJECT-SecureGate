@@ -19,6 +19,8 @@ const DeviceEvent = require('../models/DeviceEvent');
 const Holiday = require('../models/Holiday');
 const Notification = require('../models/Notification');
 const AuditLog = require('../models/AuditLog');
+const CafeteriaMenu = require('../models/CafeteriaMenu');
+const CafeteriaBooking = require('../models/CafeteriaBooking');
 
 // ───────────── Helpers ─────────────
 
@@ -536,6 +538,58 @@ async function seedAuditLogs(users) {
     return inserted;
 }
 
+// ───────────── CAFETERIA SEED ─────────────
+async function seedCafeteria(employees) {
+    const existingMenus = await CafeteriaMenu.countDocuments();
+    if (existingMenus >= 5) { trackSkip('Cafeteria', 'Cafeteria menus already exist'); return; }
+
+    const dailyItems = [
+        { name: 'Veg Thali', description: 'Roti, Dal, Sabzi, Rice, Dessert', isVegetarian: true },
+        { name: 'Chicken Biryani', description: 'Flavorful chicken biryani with raita', isVegetarian: false },
+        { name: 'Paneer Butter Masala', description: 'Paneer in rich gravy with 2 Rotis', isVegetarian: true },
+        { name: 'Mixed Veg Salad', description: 'Healthy salad bowl', isVegetarian: true }
+    ];
+
+    const menus = [];
+    // Seed for past 5 days and next 5 days
+    for (let i = -5; i <= 5; i++) {
+        const d = new Date(today);
+        d.setDate(d.getDate() + i);
+        
+        menus.push({
+            date: d,
+            mealType: 'Lunch', // standard lunch menu
+            items: dailyItems,
+            isActive: true
+        });
+    }
+    const insertedMenus = await CafeteriaMenu.insertMany(menus);
+    track('CafeteriaMenu', insertedMenus.length);
+
+    // Seed bookings
+    const bookings = [];
+    const statuses = ['booked', 'consumed', 'cancelled'];
+    for (let i = 0; i < 30; i++) {
+        const emp = employees[i % employees.length];
+        const menu = insertedMenus[i % insertedMenus.length];
+        
+        let status = 'booked';
+        if (menu.date < today) status = 'consumed';
+        if (i % 7 === 0) status = 'cancelled';
+        
+        bookings.push({
+            employee: emp._id,
+            menu: menu._id,
+            date: menu.date,
+            status: status,
+            token: `CAF-${randomOTP()}`,
+            bookedAt: new Date(menu.date.getTime() - 24 * 60 * 60 * 1000)
+        });
+    }
+    const insertedBookings = await CafeteriaBooking.insertMany(bookings);
+    track('CafeteriaBooking', insertedBookings.length);
+}
+
 // ───────────── MAIN ─────────────
 
 async function main() {
@@ -615,6 +669,10 @@ async function main() {
         // 13. Seed audit logs
         console.log('⏳ Seeding audit logs...');
         try { await seedAuditLogs(allUsers); } catch (e) { errors.push(`AuditLog: ${e.message}`); }
+
+        // 14. Seed cafeteria
+        console.log('⏳ Seeding cafeteria...');
+        try { await seedCafeteria(employees); } catch (e) { errors.push(`Cafeteria: ${e.message}`); }
 
         // ─── Summary ───
         const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);

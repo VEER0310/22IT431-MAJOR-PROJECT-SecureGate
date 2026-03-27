@@ -4,7 +4,7 @@ const { simulateEvent, getDeviceEvents, getEmployeesInside } = require('../contr
 const { protect, authorize } = require('../middleware/auth');
 
 router.use(protect);
-router.post('/simulate', authorize('Super Admin', 'Admin', 'Security'), simulateEvent);
+router.post('/simulate', simulateEvent);
 router.get('/events', getDeviceEvents);
 router.get('/inside', getEmployeesInside);
 

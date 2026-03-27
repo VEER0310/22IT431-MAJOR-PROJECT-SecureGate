@@ -14,7 +14,7 @@ export const SocketProvider = ({ children }) => {
 
     useEffect(() => {
         if (user) {
-            const token = localStorage.getItem('accessToken');
+            const token = sessionStorage.getItem('accessToken');
             const newSocket = io(import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000', {
                 auth: { token },
                 transports: ['websocket', 'polling']

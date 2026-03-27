@@ -6,6 +6,8 @@ const Employee = require('../models/Employee');
 const Shift = require('../models/Shift');
 const DeviceEvent = require('../models/DeviceEvent');
 
+const Holiday = require('../models/Holiday');
+
 // Process a device event and update attendance
 const processAttendanceEvent = async (userId, eventType, timestamp) => {
     try {
@@ -54,14 +56,17 @@ const processAttendanceEvent = async (userId, eventType, timestamp) => {
                 const diffMs = eventDate - attendanceLog.checkIn;
                 attendanceLog.totalHours = Math.round((diffMs / 3600000) * 100) / 100;
 
-                // Check early exit and overtime
+                // Check early exit, overtime, and half-day
                 if (employee.shift) {
                     const shift = employee.shift;
                     const shiftEnd = parseTimeToDate(shift.endTime, dateOnly);
                     const shiftStart = parseTimeToDate(shift.startTime, dateOnly);
                     const shiftDuration = (shiftEnd - shiftStart) / 3600000;
 
-                    if (eventDate < shiftEnd && attendanceLog.status !== 'late') {
+                    // Enterprise Logic: Half Day if < 4 hours, Present if >= 4 hours but < full shift
+                    if (attendanceLog.totalHours < 4) {
+                        attendanceLog.status = 'half-day';
+                    } else if (eventDate < shiftEnd && attendanceLog.status !== 'late') {
                         attendanceLog.status = 'early-exit';
                     }
 
@@ -95,37 +100,76 @@ const parseTimeToDate = (timeStr, dateObj) => {
 const getMonthlyAttendance = async (employeeId, year, month) => {
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month, 0);
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
 
-    const logs = await AttendanceLog.find({
-        employee: employeeId,
-        date: { $gte: startDate, $lte: endDate }
-    }).sort({ date: 1 });
+    const [logs, holidays, employee] = await Promise.all([
+        AttendanceLog.find({
+            employee: employeeId,
+            date: { $gte: startDate, $lte: endDate }
+        }).sort({ date: 1 }),
+        Holiday.find({
+            date: { $gte: startDate, $lte: endDate }
+        }),
+        Employee.findById(employeeId).populate('shift')
+    ]);
+
+    const weeklyOffs = employee?.shift?.weeklyOffs || [0]; // Default Sunday if no shift
+    const holidayDates = holidays.map(h => h.date.toISOString().split('T')[0]);
 
     const summary = {
         totalDays: endDate.getDate(),
+        workingDays: 0,
         present: 0,
         absent: 0,
         late: 0,
         earlyExit: 0,
+        halfDay: 0,
         overtime: 0,
+        holidays: holidays.length,
+        weeklyOffs: 0,
         totalHours: 0,
         totalOvertimeHours: 0,
-        logs
+        logs: []
     };
 
-    logs.forEach(log => {
-        switch (log.status) {
-            case 'present': summary.present++; break;
-            case 'late': summary.late++; summary.present++; break;
-            case 'early-exit': summary.earlyExit++; summary.present++; break;
-            case 'overtime': summary.overtime++; summary.present++; break;
-            case 'absent': summary.absent++; break;
-        }
-        summary.totalHours += log.totalHours || 0;
-        summary.totalOvertimeHours += log.overtimeHours || 0;
-    });
+    // Create a map of existing logs for quick lookup
+    const logsMap = new Map(logs.map(log => [log.date.toISOString().split('T')[0], log]));
 
-    summary.absent = summary.totalDays - summary.present;
+    for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+        if (d > today) break;
+
+        const dateStr = d.toISOString().split('T')[0];
+        const dayOfWeek = d.getDay();
+        const isWeeklyOff = weeklyOffs.includes(dayOfWeek);
+        const isHoliday = holidayDates.includes(dateStr);
+        let log = logsMap.get(dateStr);
+
+        if (isWeeklyOff) {
+            summary.weeklyOffs++;
+            if (!log) log = { date: new Date(d), status: 'weekly-off' };
+        } else if (isHoliday) {
+            if (!log) log = { date: new Date(d), status: 'holiday' };
+        } else {
+            summary.workingDays++;
+            if (!log) {
+                summary.absent++;
+                log = { date: new Date(d), status: 'absent' };
+            } else {
+                switch (log.status) {
+                    case 'present': summary.present++; break;
+                    case 'late': summary.late++; summary.present++; break;
+                    case 'early-exit': summary.earlyExit++; summary.present++; break;
+                    case 'overtime': summary.overtime++; summary.present++; break;
+                    case 'half-day': summary.halfDay++; summary.present += 0.5; break;
+                    case 'absent': summary.absent++; break;
+                }
+                summary.totalHours += log.totalHours || 0;
+                summary.totalOvertimeHours += log.overtimeHours || 0;
+            }
+        }
+        summary.logs.push(log);
+    }
 
     return summary;
 };

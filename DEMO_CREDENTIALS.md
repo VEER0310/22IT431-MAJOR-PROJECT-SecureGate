@@ -11,8 +11,7 @@
 | **HR Manager** | hr@securegate.com | HR@1234 | Attendance, shifts, holidays, corrections, employee management |
 | **Security Officer** | security@securegate.com | Security@1234 | Access zones, device simulation, monitoring, alerts |
 | **Receptionist** | reception@securegate.com | Reception@1234 | Visitor check-in/out, kiosk mode, visitor management |
-| **Employee** | employee@securegate.com | Employee@1234 | Own attendance, own dashboard, visitor hosting |
-| **Visitor Host** | host@securegate.com | Host@1234 | Pre-register visitors, approve/reject visit requests |
+| **Employee** | employee@securegate.com | Employee@1234 | Own attendance, own dashboard, visitor hosting, cafeteria booking |
 | **Visitor** | visitor@securegate.com | Visitor@1234 | Self-service portal: request visits, view badge, self check-in/out |
 
 ## Login URLs
@@ -27,9 +26,8 @@
 2. **Security Officer** → Device simulation, access zones, monitoring
 3. **HR Manager** → Attendance, shifts, holidays, correction approval
 4. **Receptionist** → Kiosk mode, visitor check-in/out
-5. **Visitor Host** → Pre-register visitors, approve visit requests
+5. **Employee** → Own attendance, dashboard, cafeteria bookings, approve visit requests
 6. **Visitor (self-service)** → Register, request visit, view badge, self check-in/out
-7. **Employee** → Own attendance, dashboard
 
 ## Quick Test Scenarios
 

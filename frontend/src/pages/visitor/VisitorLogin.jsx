@@ -16,9 +16,9 @@ export default function VisitorLogin() {
         setLoading(true);
         try {
             const { data } = await api.post('/visitor/auth/login', { email, password });
-            localStorage.setItem('accessToken', data.accessToken);
-            localStorage.setItem('refreshToken', data.refreshToken);
-            localStorage.setItem('user', JSON.stringify(data.user));
+            sessionStorage.setItem('accessToken', data.accessToken);
+            sessionStorage.setItem('refreshToken', data.refreshToken);
+            sessionStorage.setItem('user', JSON.stringify(data.user));
             setUser(data.user);
             toast.success(`Welcome back, ${data.user.name}!`);
             navigate('/visitor/dashboard');

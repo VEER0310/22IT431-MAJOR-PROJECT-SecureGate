@@ -26,11 +26,11 @@ const getVisitorDashboard = async (req, res, next) => {
 
         const [upcoming, pending, active, pastCount, unreadNotifs] = await Promise.all([
             Visit.find({ visitor: visitor._id, status: 'scheduled', scheduledIn: { $gte: today } })
-                .populate({ path: 'host', select: 'name email' }).populate('zone').sort({ scheduledIn: 1 }).limit(5),
+                .populate({ path: 'host', select: 'name email' }).populate('zones').sort({ scheduledIn: 1 }).limit(5),
             Visit.find({ visitor: visitor._id, status: { $in: ['scheduled'] } })
-                .populate({ path: 'host', select: 'name email' }).sort({ scheduledIn: 1 }),
+                .populate({ path: 'host', select: 'name email' }).populate('zones').sort({ scheduledIn: 1 }),
             Visit.findOne({ visitor: visitor._id, status: { $in: ['checked-in', 'approved'] } })
-                .populate({ path: 'host', select: 'name email' }).populate('zone'),
+                .populate({ path: 'host', select: 'name email' }).populate('zones'),
             Visit.countDocuments({ visitor: visitor._id, status: 'completed' }),
             Notification.countDocuments({ recipient: req.user._id, isRead: false })
         ]);
@@ -66,7 +66,7 @@ const getVisitorDashboard = async (req, res, next) => {
 // @route   POST /api/visitor/visits
 const requestVisit = async (req, res, next) => {
     try {
-        const { hostId, purpose, scheduledIn, scheduledOut, zoneId, notes, idProofFile } = req.body;
+        const { hostId, purpose, scheduledIn, scheduledOut, zoneId, zones, notes, idProofFile } = req.body;
 
         const visitor = await Visitor.findOne({ linkedUserId: req.user._id });
         if (!visitor) return res.status(404).json({ message: 'Visitor profile not found' });
@@ -88,7 +88,7 @@ const requestVisit = async (req, res, next) => {
             purpose,
             scheduledIn: new Date(scheduledIn),
             scheduledOut: new Date(scheduledOut),
-            zone: zoneId || undefined,
+            zones: Array.isArray(zones) ? zones : (zoneId ? [zoneId] : []),
             otp, qrCode,
             status: 'scheduled',
             remarks: notes || '',
@@ -111,7 +111,7 @@ const requestVisit = async (req, res, next) => {
         });
 
         const populated = await Visit.findById(visit._id)
-            .populate('visitor').populate({ path: 'host', select: 'name email' }).populate('zone');
+            .populate('visitor').populate({ path: 'host', select: 'name email' }).populate('zones');
 
         if (req.app.get('io')) {
             req.app.get('io').emit('new_visit_request', populated);
@@ -146,7 +146,7 @@ const getMyVisits = async (req, res, next) => {
         const total = await Visit.countDocuments(filter);
         const visits = await Visit.find(filter)
             .populate({ path: 'host', select: 'name email' })
-            .populate('zone')
+            .populate('zones')
             .sort({ createdAt: -1 })
             .skip((page - 1) * limit).limit(parseInt(limit));
 
@@ -164,7 +164,7 @@ const getMyVisitDetail = async (req, res, next) => {
         const visit = await Visit.findOne({ _id: req.params.id, visitor: visitor._id })
             .populate('visitor')
             .populate({ path: 'host', select: 'name email', populate: { path: 'role' } })
-            .populate('zone')
+            .populate('zones')
             .populate({ path: 'escort', select: 'name email' })
             .populate({ path: 'auditTrail.performedBy', select: 'name email' });
 
@@ -186,15 +186,28 @@ const getMyVisitDetail = async (req, res, next) => {
                 otp: visit.otp,
                 validFrom: visit.scheduledIn,
                 validUntil: visit.scheduledOut,
-                allowedZones: visit.zone ? [visit.zone.name] : ['Reception Area'],
+                allowedZones: visit.zones && visit.zones.length > 0 ? visit.zones.map(z => z.name) : ['Reception Area'],
                 category: visitor.reputationScore >= 80 ? 'Regular' : visitor.reputationScore >= 50 ? 'Monitored' : 'Restricted',
                 status: visit.status
             };
         }
 
-        // Movement trail
-        const movements = await DeviceEvent.find({ visitorId: visitor._id })
-            .populate('zone').sort({ timestamp: -1 }).limit(20);
+        // Movement trail (scoped to visit schedule/actual times)
+        let movements = [];
+        if (visit.actualIn || visit.scheduledIn) {
+            const query = { 
+                visitorId: visitor._id, 
+                timestamp: { $gte: visit.actualIn || visit.scheduledIn } 
+            };
+            if (visit.actualOut) {
+                query.timestamp.$lte = visit.actualOut;
+            } else if (visit.scheduledOut) {
+                // Generous 24h buffer if they haven't checked out yet
+                query.timestamp.$lte = new Date(visit.scheduledOut.getTime() + 24 * 60 * 60 * 1000);
+            }
+            movements = await DeviceEvent.find(query)
+                .populate('zone').sort({ timestamp: -1 }).limit(100);
+        }
 
         res.json({ visit, badge, movements });
     } catch (error) { next(error); }
@@ -234,10 +247,10 @@ const selfCheckIn = async (req, res, next) => {
         await visit.save();
 
         // Create device event for audit
-        if (visit.zone) {
+        if (visit.zones && visit.zones.length > 0) {
             await DeviceEvent.create({
                 deviceType: 'qr', deviceId: 'VISITOR-SELF-SERVICE',
-                visitorId: visitor._id, zone: visit.zone,
+                visitorId: visitor._id, zone: visit.zones[0]._id, // First assigned zone
                 eventType: 'entry', timestamp: now,
                 rawPayload: { selfService: true, visitId: visit._id },
                 reason: 'Visitor self check-in'
@@ -255,7 +268,7 @@ const selfCheckIn = async (req, res, next) => {
         await createAuditLog({
             actor: req.user._id, actorName: visitor.name,
             action: 'visitor_self_checkin', target: 'Visit', targetId: visit._id,
-            details: { zone: visit.zone?.toString() }, ip: req.ip
+            details: { zones: visit.zones?.map(z => z._id).join(', ') }, ip: req.ip
         });
 
         if (req.app.get('io')) {
@@ -263,7 +276,7 @@ const selfCheckIn = async (req, res, next) => {
         }
 
         const populated = await Visit.findById(visit._id)
-            .populate('visitor').populate({ path: 'host', select: 'name email' }).populate('zone');
+            .populate('visitor').populate({ path: 'host', select: 'name email' }).populate('zones');
 
         res.json({ visit: populated, message: 'Checked in successfully' });
     } catch (error) { next(error); }
@@ -276,7 +289,7 @@ const selfCheckOut = async (req, res, next) => {
         const visitor = await Visitor.findOne({ linkedUserId: req.user._id });
         if (!visitor) return res.status(404).json({ message: 'Visitor profile not found' });
 
-        const visit = await Visit.findOne({ _id: req.params.id, visitor: visitor._id }).populate('visitor').populate({ path: 'host', select: 'name email' }).populate('zone');
+        const visit = await Visit.findOne({ _id: req.params.id, visitor: visitor._id }).populate('visitor').populate({ path: 'host', select: 'name email' }).populate('zones');
         if (!visit) return res.status(404).json({ message: 'Visit not found' });
 
         if (!['checked-in', 'approved', 'overstayed'].includes(visit.status)) {
@@ -294,10 +307,10 @@ const selfCheckOut = async (req, res, next) => {
         await visit.save();
 
         // Create device event
-        if (visit.zone) {
+        if (visit.zones && visit.zones.length > 0) {
             await DeviceEvent.create({
                 deviceType: 'qr', deviceId: 'VISITOR-SELF-SERVICE',
-                visitorId: visitor._id, zone: visit.zone._id,
+                visitorId: visitor._id, zone: visit.zones[0]._id,
                 eventType: 'exit', timestamp: now,
                 rawPayload: { selfService: true, visitId: visit._id },
                 reason: 'Visitor self check-out'
@@ -324,7 +337,7 @@ const selfCheckOut = async (req, res, next) => {
             summary: {
                 totalTime: `${durationHours}h ${durationMins}m`,
                 checkIn: visit.actualIn, checkOut: now,
-                zone: visit.zone?.name || 'N/A',
+                zone: visit.zones?.[0]?.name || 'N/A',
                 host: visit.host?.name
             }
         });

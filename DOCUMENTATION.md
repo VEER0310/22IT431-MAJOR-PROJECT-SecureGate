@@ -68,23 +68,24 @@
 
 ### Role Matrix
 
-| Module | Super Admin | Admin | HR | Security | Receptionist | Employee | Visitor Host | Visitor |
-|--------|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Dashboard | ✅ All | ✅ All | ✅ Dept | ✅ Security | ✅ Today | ✅ Own | ✅ Visitors | ✅ Own |
-| Users | ✅ CRUD | ✅ CRUD | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Employees | ✅ CRUD | ✅ CRUD | ✅ CRUD | ❌ | ❌ | ✅ Own | ❌ | ❌ |
-| Visitors | ✅ All | ✅ All | ❌ | ✅ All | ✅ All | ❌ | ✅ Own | ❌ |
-| Visits | ✅ All | ✅ All | ❌ | ✅ All | ✅ All | ✅ Hosted | ✅ Own | ✅ Own |
-| Access Zones | ✅ CRUD | ✅ CRUD | ❌ | ✅ CRUD | ❌ | ❌ | ❌ | ❌ |
-| Access Policies | ✅ CRUD | ✅ CRUD | ❌ | ✅ CRUD | ❌ | ❌ | ❌ | ❌ |
-| Device Sim | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Attendance | ✅ All | ✅ All | ✅ All | ❌ | ❌ | ✅ Own | ❌ | ❌ |
-| Shifts | ✅ CRUD | ✅ CRUD | ✅ CRUD | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Holidays | ✅ CRUD | ✅ CRUD | ✅ CRUD | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Reports | ✅ All | ✅ All | ✅ Attendance | ✅ Access | ✅ Visitors | ❌ | ❌ | ❌ |
-| Audit Logs | ✅ All | ✅ All | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Kiosk | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
-| Visitor Portal | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ Full |
+| Module         | Super Admin | Admin      | HR            | Security        | Receptionist | Employee    | Visitor  |
+|----------------|:-:          |:-:         |:-:            |:-:              |:-:           |:-:          |:-:       |
+| Dashboard      | ✅ All      | ✅ All    | ✅ Dept       | ✅ Security    | ✅ Today     | ✅ Own     | ✅ Own  |
+| Users          | ✅ CRUD     | ✅ CRUD   | ❌            | ❌             | ❌           | ❌         | ❌      |
+| Employees      | ✅ CRUD     | ✅ CRUD   | ✅ CRUD       | ❌             | ❌           | ✅ Own     | ❌      |
+| Visitors       | ✅ All      | ✅ All    | ❌            | ✅ All         | ✅ All       | ❌         | ❌      |
+| Visits         | ✅ All      | ✅ All    | ❌            | ✅ All         | ✅ All       | ✅ Hosted  | ✅ Own  |
+| Access Zones   | ✅ CRUD     | ✅ CRUD   | ❌            | ✅ CRUD        | ❌           | ❌         | ❌      |
+| Access Policies| ✅ CRUD     | ✅ CRUD   | ❌            | ✅ CRUD        | ❌           | ❌         | ❌      |
+| Device Sim     | ✅          | ✅        | ❌            | ✅             | ❌           | ❌         | ❌      |
+| Attendance     | ✅ All      | ✅ All    | ✅ All        | ❌             | ❌           | ✅ Own     | ❌      |
+| Cafeteria      | ✅ CRUD     | ✅ CRUD   | ❌            | ❌             | ❌           | ✅ Own     | ❌      |
+| Shifts         | ✅ CRUD     | ✅ CRUD   | ✅ CRUD       | ❌             | ❌           | ❌         | ❌      |
+| Holidays       | ✅ CRUD     | ✅ CRUD   | ✅ CRUD       | ❌             | ❌           | ❌         | ❌      |
+| Reports        | ✅ All      | ✅ All    | ✅ Attendance | ✅ Access      | ✅ Visitors  | ❌         | ❌      |
+| Audit Logs     | ✅ All      | ✅ All    | ❌            | ❌             | ❌           | ❌         | ❌      |
+| Kiosk          | ✅          | ✅        | ❌            | ✅             | ✅           | ❌         | ❌      |
+| Visitor Portal | ❌          | ❌        | ❌            | ❌             | ❌           | ❌         | ✅ Full |
 
 ---
 

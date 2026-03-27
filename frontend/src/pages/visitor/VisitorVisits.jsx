@@ -55,9 +55,9 @@ export default function VisitorVisits() {
                                 <Link key={v._id} to={`/visitor/visits/${v._id}`} className="block bg-gray-900/70 border border-gray-800 rounded-xl p-4 hover:border-gray-700 transition">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <p className="text-white font-medium">{v.purpose}</p>
-                                            <p className="text-gray-400 text-sm">Host: {v.host?.name || 'N/A'} · {v.zone?.name || 'General'}</p>
-                                            <p className="text-gray-500 text-xs mt-1">{new Date(v.scheduledIn).toLocaleString()} → {new Date(v.scheduledOut).toLocaleString()}</p>
+                                            <p className="text-white font-medium">{v?.purpose}</p>
+                                            <p className="text-gray-400 text-sm">Host: {v?.host?.name || 'N/A'} · {v?.zones?.length > 0 ? v?.zones?.map(z => z.name).join(', ') : (v?.zone?.name || 'General')}</p>
+                                            <p className="text-gray-500 text-xs mt-1">{v?.scheduledIn ? new Date(v.scheduledIn).toLocaleString() : 'N/A'} → {v?.scheduledOut ? new Date(v.scheduledOut).toLocaleString() : 'N/A'}</p>
                                         </div>
                                         <span className={`px-3 py-1 rounded-full text-xs font-medium border ${statusColors[v.status] || 'bg-gray-800 text-gray-400'}`}>{v.status}</span>
                                     </div>

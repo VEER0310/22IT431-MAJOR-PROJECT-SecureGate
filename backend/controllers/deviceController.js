@@ -1,8 +1,12 @@
 const DeviceEvent = require('../models/DeviceEvent');
-const { validateAccess, checkAntiPassback } = require('../services/accessControl');
+const { validateAccess, validateVisitorAccess, checkAntiPassback, checkVisitorAntiPassback } = require('../services/accessControl');
 const { processAttendanceEvent } = require('../services/attendanceService');
 const { createNotification } = require('../services/notificationService');
 const { createAuditLog } = require('../utils/auditLogger');
+const { getScopeFilter } = require('../utils/scopeFilter');
+const Visit = require('../models/Visit');
+const Visitor = require('../models/Visitor');
+const User = require('../models/User');
 
 const simulateEvent = async (req, res, next) => {
     try {
@@ -14,11 +18,52 @@ const simulateEvent = async (req, res, next) => {
             return res.status(400).json({ message: 'Either userId or visitorId is required' });
         }
 
+        // Logical Scoping Check
+        const role = req.user.role?.name;
+        if (role === 'Employee') {
+            if (userId && userId.toString() !== req.user._id.toString()) {
+                return res.status(403).json({ message: 'Employees can only simulate their own events' });
+            }
+            if (visitorId) {
+                const visit = await Visit.findOne({ 
+                    visitor: visitorId, 
+                    host: req.user._id, 
+                    status: { $in: ['checked-in', 'approved'] } 
+                });
+                if (!visit) {
+                    return res.status(403).json({ message: 'Employees can only simulate events for visitors they are currently hosting' });
+                }
+            }
+        } else if (role === 'Visitor') {
+            const visitor = await Visitor.findOne({ linkedUserId: req.user._id });
+            if (!visitor || (visitorId && visitorId.toString() !== visitor._id.toString())) {
+                return res.status(403).json({ message: 'Visitors can only simulate their own events' });
+            }
+            if (userId) {
+                return res.status(403).json({ message: 'Visitors cannot simulate employee events' });
+            }
+        } else if (['Admin', 'Security', 'Receptionist', 'HR'].includes(role)) {
+            // Can simulate for anyone except Super Admin (optional layer of sanity)
+            if (userId) {
+                const targetUser = await User.findById(userId).populate('role');
+                if (targetUser?.role?.name === 'Super Admin' && role !== 'Super Admin') {
+                    return res.status(403).json({ message: 'Only Super Admins can simulate Super Admin events' });
+                }
+            }
+        }
+
         let accessResult = { allowed: true, reason: 'Access granted' };
+
         if (userId) {
             accessResult = await validateAccess(userId, zoneId);
             if (accessResult.allowed && (eventType === 'entry' || eventType === 'exit')) {
                 const apb = await checkAntiPassback(userId, zoneId, eventType);
+                if (!apb.allowed) accessResult = { allowed: false, reason: apb.reason };
+            }
+        } else if (visitorId) {
+            accessResult = await validateVisitorAccess(visitorId, zoneId);
+            if (accessResult.allowed && (eventType === 'entry' || eventType === 'exit')) {
+                const apb = await checkVisitorAntiPassback(visitorId, zoneId, eventType);
                 if (!apb.allowed) accessResult = { allowed: false, reason: apb.reason };
             }
         }
@@ -77,6 +122,10 @@ const getDeviceEvents = async (req, res, next) => {
             if (from) filter.timestamp.$gte = new Date(from);
             if (to) filter.timestamp.$lte = new Date(to);
         }
+
+        const scopeFilter = getScopeFilter(req.user, 'devices');
+        Object.assign(filter, scopeFilter);
+
         const total = await DeviceEvent.countDocuments(filter);
         const events = await DeviceEvent.find(filter)
             .populate({ path: 'userId', select: 'name email' })

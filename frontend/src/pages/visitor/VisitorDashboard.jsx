@@ -97,9 +97,9 @@ export default function VisitorDashboard() {
                         <div className="text-3xl mb-2 group-hover:scale-110 transition-transform">👤</div>
                         <p className="text-white font-medium text-sm">My Profile</p>
                     </Link>
-                    <Link to="/visitor/notifications" className="bg-gradient-to-r from-amber-600/20 to-orange-600/20 border border-amber-700/50 rounded-xl p-4 hover:from-amber-600/30 hover:to-orange-600/30 transition text-center group">
-                        <div className="text-3xl mb-2 group-hover:scale-110 transition-transform">🔔</div>
-                        <p className="text-white font-medium text-sm">Notifications</p>
+                    <Link to="/visitor/simulate" className="bg-gradient-to-r from-orange-600/20 to-red-600/20 border border-orange-700/50 rounded-xl p-4 hover:from-orange-600/30 hover:to-red-600/30 transition text-center group">
+                        <div className="text-3xl mb-2 group-hover:scale-110 transition-transform">🚪</div>
+                        <p className="text-white font-medium text-sm">Virtual Access</p>
                     </Link>
                 </div>
 
@@ -112,8 +112,8 @@ export default function VisitorDashboard() {
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                             <div><p className="text-gray-400">Host</p><p className="text-white font-medium">{active.host?.name}</p></div>
-                            <div><p className="text-gray-400">Purpose</p><p className="text-white font-medium">{active.purpose}</p></div>
-                            <div><p className="text-gray-400">Zone</p><p className="text-white font-medium">{active.zone?.name || 'General'}</p></div>
+                            <div><p className="text-gray-400">Purpose</p><p className="text-white font-medium">{active?.purpose}</p></div>
+                            <div><p className="text-gray-400">Zone(s)</p><p className="text-white font-medium">{active?.zones?.map(z => z.name).join(', ') || (active?.zone?.name) || 'General'}</p></div>
                             <div><p className="text-gray-400">Until</p><p className="text-white font-medium">{new Date(active.scheduledOut).toLocaleTimeString()}</p></div>
                         </div>
                         <div className="flex gap-3 mt-4">

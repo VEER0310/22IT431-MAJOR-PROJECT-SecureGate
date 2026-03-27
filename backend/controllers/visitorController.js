@@ -3,6 +3,7 @@ const Visit = require('../models/Visit');
 const { createAuditLog } = require('../utils/auditLogger');
 const { generateOTP, generateQRCode, isBlacklisted } = require('../services/visitorService');
 const { createNotification } = require('../services/notificationService');
+const { getScopeFilter } = require('../utils/scopeFilter');
 
 // ========== VISITORS ==========
 
@@ -21,6 +22,9 @@ const getVisitors = async (req, res, next) => {
                 { company: { $regex: search, $options: 'i' } }
             ];
         }
+
+        const scopeFilter = getScopeFilter(req.user, 'visitors');
+        Object.assign(filter, scopeFilter);
 
         const total = await Visitor.countDocuments(filter);
         const visitors = await Visitor.find(filter)
@@ -127,11 +131,14 @@ const getVisits = async (req, res, next) => {
             filter.scheduledIn = { $gte: dateStart, $lt: dateEnd };
         }
 
+        const scopeFilter = getScopeFilter(req.user, 'visits');
+        Object.assign(filter, scopeFilter);
+
         const total = await Visit.countDocuments(filter);
         const visits = await Visit.find(filter)
             .populate('visitor')
             .populate({ path: 'host', select: 'name email' })
-            .populate('zone')
+            .populate('zones')
             .populate({ path: 'escort', select: 'name email' })
             .skip((page - 1) * limit)
             .limit(parseInt(limit))
@@ -150,11 +157,30 @@ const getVisit = async (req, res, next) => {
         const visit = await Visit.findById(req.params.id)
             .populate('visitor')
             .populate({ path: 'host', select: 'name email', populate: { path: 'role' } })
-            .populate('zone')
+            .populate('zones')
             .populate({ path: 'escort', select: 'name email' })
             .populate({ path: 'auditTrail.performedBy', select: 'name email' });
         if (!visit) return res.status(404).json({ message: 'Visit not found' });
-        res.json(visit);
+
+        // Movement trail scope
+        let movements = [];
+        if (visit.actualIn || visit.scheduledIn) {
+            const query = { 
+                visitorId: visit.visitor._id, 
+                timestamp: { $gte: visit.actualIn || visit.scheduledIn } 
+            };
+            if (visit.actualOut) {
+                query.timestamp.$lte = visit.actualOut;
+            } else if (visit.scheduledOut) {
+                query.timestamp.$lte = new Date(visit.scheduledOut.getTime() + 24 * 60 * 60 * 1000); // 24h buffer
+            }
+            // Require DeviceEvent model inside function or at top level if defined
+            const DeviceEvent = require('../models/DeviceEvent');
+            movements = await DeviceEvent.find(query)
+                .populate('zone').sort({ timestamp: -1 }).limit(100);
+        }
+
+        res.json({ ...visit.toObject(), movements });
     } catch (error) {
         next(error);
     }
@@ -164,7 +190,7 @@ const getVisit = async (req, res, next) => {
 // @route   POST /api/visits
 const createVisit = async (req, res, next) => {
     try {
-        const { visitorId, visitorData, purpose, scheduledIn, scheduledOut, zone, escort } = req.body;
+        const { visitorId, visitorData, purpose, scheduledIn, scheduledOut, zones, escort } = req.body;
 
         let visitor;
         if (visitorId) {
@@ -197,7 +223,7 @@ const createVisit = async (req, res, next) => {
             purpose,
             scheduledIn: new Date(scheduledIn),
             scheduledOut: new Date(scheduledOut),
-            zone,
+            zones: Array.isArray(zones) ? zones : (zones ? [zones] : []),
             escort,
             otp: generateOTP(),
             qrCode: generateQRCode(Date.now().toString()),
@@ -216,7 +242,7 @@ const createVisit = async (req, res, next) => {
         const populated = await Visit.findById(visit._id)
             .populate('visitor')
             .populate({ path: 'host', select: 'name email' })
-            .populate('zone');
+            .populate('zones');
 
         await createAuditLog({
             actor: req.user._id, actorName: req.user.name,
@@ -272,10 +298,31 @@ const checkInVisitor = async (req, res, next) => {
             relatedModel: 'Visit'
         });
 
+        // Notify visitor if they have a portal account
+        if (visit.visitor.linkedUserId) {
+            await createNotification({
+                recipient: visit.visitor.linkedUserId,
+                type: 'info',
+                message: `You have successfully checked in at the reception. Welcome!`,
+                relatedId: visit._id,
+                relatedModel: 'Visit'
+            });
+        }
+        // Additional notification for visitor upon check-in
+        if (visit.visitor.linkedUserId) {
+            await createNotification({
+                recipient: visit.visitor.linkedUserId,
+                type: 'info',
+                message: `Your visit with ${visit.host.name} has been successfully checked in.`,
+                relatedId: visit._id,
+                relatedModel: 'Visit'
+            });
+        }
+
         const populated = await Visit.findById(visit._id)
             .populate('visitor')
             .populate({ path: 'host', select: 'name email' })
-            .populate('zone');
+            .populate('zones');
 
         if (req.app.get('io')) {
             req.app.get('io').emit('visitor_checkin', populated);
@@ -291,9 +338,13 @@ const checkInVisitor = async (req, res, next) => {
 // @route   PUT /api/visits/:id/approve
 const approveVisit = async (req, res, next) => {
     try {
-        const { approved, remarks } = req.body;
+        const { approved, remarks, zones } = req.body;
         const visit = await Visit.findById(req.params.id).populate('visitor');
         if (!visit) return res.status(404).json({ message: 'Visit not found' });
+
+        if (visit.host.toString() !== req.user._id.toString() && visit.delegatedTo?.toString() !== req.user._id.toString() && !['Super Admin', 'Admin', 'HR', 'Receptionist', 'Security'].includes(req.user.role?.name)) {
+            return res.status(403).json({ message: 'Only the assigned host, delegated host, or assigned administrative roles can approve this visit' });
+        }
 
         if (visit.status !== 'checked-in' && visit.status !== 'scheduled') {
             return res.status(400).json({ message: `Cannot approve/reject visit with status: ${visit.status}` });
@@ -301,6 +352,7 @@ const approveVisit = async (req, res, next) => {
 
         visit.status = approved ? 'approved' : 'rejected';
         if (remarks) visit.remarks = remarks;
+        if (approved && zones) visit.zones = Array.isArray(zones) ? zones : [zones]; // Assign specific zones upon approval
         visit.auditTrail.push({
             action: approved ? 'visit_approved' : 'visit_rejected',
             performedBy: req.user._id,
@@ -317,10 +369,21 @@ const approveVisit = async (req, res, next) => {
             relatedModel: 'Visit'
         });
 
+        // Notify visitor directly in their portal context
+        if (visit.visitor.linkedUserId) {
+            await createNotification({
+                recipient: visit.visitor.linkedUserId,
+                type: approved ? 'info' : 'unauthorized_access',
+                message: `Your visit with ${req.user.name} has been ${approved ? 'approved' : 'rejected'}.${remarks ? ' Remark: ' + remarks : ''}`,
+                relatedId: visit._id,
+                relatedModel: 'Visit'
+            });
+        }
+
         const populated = await Visit.findById(visit._id)
             .populate('visitor')
             .populate({ path: 'host', select: 'name email' })
-            .populate('zone');
+            .populate('zones');
 
         if (req.app.get('io')) {
             req.app.get('io').emit('visit_approval', populated);
@@ -355,7 +418,7 @@ const checkOutVisitor = async (req, res, next) => {
         const populated = await Visit.findById(visit._id)
             .populate('visitor')
             .populate({ path: 'host', select: 'name email' })
-            .populate('zone');
+            .populate('zones');
 
         if (req.app.get('io')) {
             req.app.get('io').emit('visitor_checkout', populated);
@@ -382,7 +445,7 @@ const getVisitorsInside = async (req, res, next) => {
         })
             .populate('visitor')
             .populate({ path: 'host', select: 'name email' })
-            .populate('zone')
+            .populate('zones')
             .sort({ actualIn: -1 });
 
         res.json(visits);
@@ -391,7 +454,75 @@ const getVisitorsInside = async (req, res, next) => {
     }
 };
 
+// @desc    Delegate visit host
+// @route   PUT /api/visits/:id/delegate
+const delegateVisit = async (req, res, next) => {
+    try {
+        const { delegateToId } = req.body;
+        if (!delegateToId) return res.status(400).json({ message: 'Delegate user ID is required' });
+
+        const visit = await Visit.findById(req.params.id)
+            .populate('visitor')
+            .populate({ path: 'host', select: 'name email' });
+        
+        if (!visit) return res.status(404).json({ message: 'Visit not found' });
+
+        // Ensure only the current host or an Admin can delegate
+        if (visit.host._id.toString() !== req.user._id.toString() && !['Super Admin', 'Admin', 'HR'].includes(req.user.role?.name)) {
+            return res.status(403).json({ message: 'Only the current host or an Admin can delegate this visit' });
+        }
+
+        const newHost = await require('../models/User').findById(delegateToId).populate('role');
+        if (!newHost) return res.status(404).json({ message: 'Target delegate user not found' });
+
+        visit.delegatedTo = delegateToId; // Keep a record of delegation
+        const oldHostName = visit.host.name;
+        visit.host = delegateToId; // Switch physical host to the new user
+
+        visit.auditTrail.push({
+            action: 'visit_delegated',
+            performedBy: req.user._id,
+            details: `Visit delegated from ${oldHostName} to ${newHost.name} by ${req.user.name}`
+        });
+
+        await visit.save();
+
+        // Notify new host
+        await require('../services/notificationService').createNotification({
+            recipient: newHost._id,
+            type: 'info',
+            message: `You have been delegated as the host for visitor ${visit.visitor.name} by ${req.user.name}`,
+            relatedId: visit._id,
+            relatedModel: 'Visit'
+        });
+
+        // Notify visitor if they have a portal account
+        if (visit.visitor.linkedUserId) {
+            await require('../services/notificationService').createNotification({
+                recipient: visit.visitor.linkedUserId,
+                type: 'info',
+                message: `Your visit host has been updated to ${newHost.name} (${newHost.email}).`,
+                relatedId: visit._id,
+                relatedModel: 'Visit'
+            });
+        }
+
+        const populated = await Visit.findById(visit._id)
+            .populate('visitor')
+            .populate({ path: 'host', select: 'name email' })
+            .populate('zones');
+
+        if (req.app.get('io')) {
+            req.app.get('io').emit('visit_updated', populated);
+        }
+
+        res.json(populated);
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     getVisitors, getVisitor, createVisitor, updateVisitor, toggleBlacklist,
-    getVisits, getVisit, createVisit, checkInVisitor, approveVisit, checkOutVisitor, getVisitorsInside
+    getVisits, getVisit, createVisit, checkInVisitor, approveVisit, checkOutVisitor, getVisitorsInside, delegateVisit
 };

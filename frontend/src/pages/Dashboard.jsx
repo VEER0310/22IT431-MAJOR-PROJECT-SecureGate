@@ -78,47 +78,134 @@ export default function Dashboard() {
     ];
 
     const attendanceData = {
-        labels: ['Present', 'Late', 'Absent', 'On Leave'],
+        labels: ['Present', 'Late', 'Absent', 'Half Day'],
         datasets: [{
-            data: [stats?.todayAttendance || 0, 2, stats?.totalEmployees - (stats?.todayAttendance || 0) - 2 || 0, 1],
-            backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#8b5cf6'], borderWidth: 0
+            data: [
+                stats?.todayAttendance - (stats?.todayLate || 0) || 0, 
+                stats?.todayLate || 0, 
+                Math.max(0, (stats?.totalEmployees || 0) - (stats?.todayAttendance || 0) - (stats?.todayHalfDay || 0)),
+                stats?.todayHalfDay || 0
+            ],
+            backgroundColor: ['#10b981', '#f59e0b', '#ef4444', '#f97316'], borderWidth: 0
         }]
+    };
+
+    if (user?.role?.name === 'Employee') {
+        return (
+            <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Welcome back, {user?.name}</h1>
+                        <p className="text-gray-500 dark:text-gray-400 mt-1">Here is your daily summary</p>
+                    </div>
+                    <div className="text-sm text-gray-500">{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <StatCard title="Today's Device Events" value={stats?.todayEvents || 0} icon="📱" color="purple" />
+                    <StatCard title="Access Denied" value={stats?.todayDenied || 0} icon="⚠️" color="red" />
+                    <StatCard title="Active Visits" value={stats?.activeVisits || 0} icon="🧑‍💼" color="green" />
+                </div>
+
+                <div className="grid grid-cols-1 gap-6">
+                    <div className="card p-4">
+                        <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-4">Your Recent Access Logs</h3>
+                        <DataTable columns={eventColumns} data={recentEvents} emptyMessage="No recent accesses today" />
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    // Role-specific Return Logic
+    const roleActionTitle = user?.role?.name === 'Security' ? 'Security Operations Command' :
+        user?.role?.name === 'HR' ? 'Human Resources Dashboard' :
+            user?.role?.name === 'Receptionist' ? 'Visitor Management Hub' :
+                'System Overview';
+
+    const getRoleStatCards = () => {
+        switch (user?.role?.name) {
+            case 'Security':
+                return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <StatCard title="Visitors Inside" value={visitorsInside.length} icon="🧑‍🤝‍🧑" color="blue" />
+                        <StatCard title="Overstayed" value={stats?.overstayedVisits || 0} icon="⚠️" color="red" />
+                        <StatCard title="Access Denied" value={stats?.todayDenied || 0} icon="🚫" color="orange" />
+                        <StatCard title="Total Events" value={stats?.todayEvents || 0} icon="📱" color="purple" />
+                    </div>
+                );
+            case 'HR':
+                return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <StatCard title="Total Employees" value={stats?.totalEmployees || 0} icon="👥" color="blue" />
+                        <StatCard title="Present Today" value={stats?.todayAttendance || 0} icon="✅" color="green" />
+                        <StatCard title="Absent" value={(stats?.totalEmployees - stats?.todayAttendance) || 0} icon="❌" color="red" />
+                        <StatCard title="Active Visits" value={stats?.activeVisits || 0} icon="🧑‍💼" color="purple" />
+                    </div>
+                );
+            case 'Receptionist':
+                return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <StatCard title="Expected Today" value={stats?.activeVisits + stats?.overstayedVisits || 0} icon="📅" color="blue" />
+                        <StatCard title="Currently Inside" value={visitorsInside.length} icon="🚪" color="green" />
+                        <StatCard title="Overstayed" value={stats?.overstayedVisits || 0} icon="⚠️" color="red" />
+                        <StatCard title="Total Visitors" value={stats?.totalVisitors || 0} icon="📊" color="purple" />
+                    </div>
+                );
+            default: // Admin / Super Admin
+                return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <StatCard title="Total Employees" value={stats?.totalEmployees || 0} icon="👥" color="blue" />
+                        <StatCard title="Active Visitors" value={stats?.activeVisits || 0} icon="🧑‍💼" color="green" />
+                        <StatCard title="Overstayed" value={stats?.overstayedVisits || 0} icon="⚠️" color="red" />
+                        <StatCard title="Today's Events" value={stats?.todayEvents || 0} icon="📱" color="purple" />
+                    </div>
+                );
+        }
     };
 
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Welcome back, {user?.name}</h1>
-                    <p className="text-gray-500 dark:text-gray-400 mt-1">Here is what is happening today</p>
+                    <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{roleActionTitle}</h1>
+                    <p className="text-gray-500 dark:text-gray-400 mt-1">Hello, {user?.name}. Here is your specialized overview.</p>
                 </div>
-                <div className="text-sm text-gray-500">{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
+                <div className="text-sm text-gray-500 hidden md:block">
+                    {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard title="Total Employees" value={stats?.totalEmployees || 0} icon="👥" color="blue" />
-                <StatCard title="Active Visitors" value={stats?.activeVisits || 0} icon="🧑‍💼" color="green" />
-                <StatCard title="Overstayed" value={stats?.overstayedVisits || 0} icon="⚠️" color="red" />
-                <StatCard title="Today's Events" value={stats?.todayEvents || 0} icon="📱" color="purple" />
-            </div>
+            {getRoleStatCards()}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2">
                     <div className="card p-4">
-                        <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-4">Live Access Log</h3>
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">Live Access Logs</h3>
+                            <span className="flex items-center gap-1 text-xs text-green-500 animate-pulse">
+                                <span className="w-2 h-2 bg-green-500 rounded-full"></span> Live
+                            </span>
+                        </div>
                         <DataTable columns={eventColumns} data={recentEvents} emptyMessage="No recent events" />
                     </div>
                 </div>
                 <div className="space-y-6">
-                    <div className="card p-4">
-                        <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-4">Attendance Overview</h3>
-                        <div className="w-48 h-48 mx-auto">
-                            <Doughnut data={attendanceData} options={{ plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', font: { size: 11 } } } }, cutout: '65%' }} />
+                    {['Admin', 'Super Admin', 'HR'].includes(user?.role?.name) && (
+                        <div className="card p-4">
+                            <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-4">Attendance Distribution</h3>
+                            <div className="w-48 h-48 mx-auto">
+                                <Doughnut data={attendanceData} options={{ plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', font: { size: 11 } } } }, cutout: '65%' }} />
+                            </div>
                         </div>
-                    </div>
+                    )}
+
                     <div className="card p-4">
-                        <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3">Visitors Inside ({visitorsInside.length})</h3>
-                        <div className="space-y-2 max-h-48 overflow-y-auto">
+                        <div className="flex justify-between items-center mb-3">
+                            <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">Visitors Inside</h3>
+                            <span className="text-xs bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full">{visitorsInside.length}</span>
+                        </div>
+                        <div className="space-y-2 max-h-[300px] overflow-y-auto">
                             {visitorsInside.length === 0 ? (
                                 <p className="text-gray-400 text-sm text-center py-4">No visitors currently inside</p>
                             ) : visitorsInside.map(v => (

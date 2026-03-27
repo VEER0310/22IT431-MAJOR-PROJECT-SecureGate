@@ -41,20 +41,20 @@ npm run dev              # Starts on http://localhost:5173
 
 ## Modules
 
-| Module | Description |
-|--------|-------------|
-| Auth & RBAC | JWT login, 7 roles, permission matrix, session management |
-| Access Control | Zones, time-based policies, anti-passback, virtual door buttons |
-| Time & Attendance | Shift-based, auto-derived from access events, correction workflow |
-| Visitor Management | Full lifecycle, OTP/QR, blacklist, overstay detection, kiosk UI |
-| Device Simulation | Virtual biometric/RFID/QR/door events, real-time processing |
-| Dashboards | Role-based, real-time via WebSocket, charts & widgets |
-| Reports & Analytics | Attendance/visitor/access reports, CSV export, Chart.js |
-| Notifications | In-app alerts, simulated email/SMS, bell icon with unread count |
-| Audit Logs | Immutable, filterable, every critical action logged |
+| Module                | Description                                                           |
+|--------               |-------------                                                          |
+| Auth & RBAC           | JWT login, 7 roles, permission matrix, session management             |
+| Access Control        | Zones, time-based policies, anti-passback, virtual door buttons       |
+| Time & Attendance     | Shift-based, auto-derived from access events, correction workflow     |
+| Visitor Management    | Full lifecycle, OTP/QR, blacklist, overstay detection, kiosk UI       |
+| Device Simulation     | Virtual biometric/RFID/QR/door events, real-time processing           |
+| Dashboards            | Role-based, real-time via WebSocket, charts & widgets                 |
+| Reports & Analytics   | Attendance/visitor/access reports, CSV export, Chart.js               |
+| Notifications         | In-app alerts, simulated email/SMS, bell icon with unread count       |
+| Audit Logs            | Immutable, filterable, every critical action logged                   |
 
 ## Roles
-
+  
 - Super Admin (full access)
 - Admin
 - HR

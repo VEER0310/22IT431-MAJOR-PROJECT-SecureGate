@@ -1,6 +1,7 @@
 const Employee = require('../models/Employee');
 const User = require('../models/User');
 const { createAuditLog } = require('../utils/auditLogger');
+const { getScopeFilter } = require('../utils/scopeFilter');
 
 // @desc    Get all employees
 // @route   GET /api/employees
@@ -16,6 +17,9 @@ const getEmployees = async (req, res, next) => {
                 { designation: { $regex: search, $options: 'i' } }
             ];
         }
+
+        const scopeFilter = getScopeFilter(req.user, 'employees');
+        Object.assign(filter, scopeFilter);
 
         const total = await Employee.countDocuments(filter);
         const employees = await Employee.find(filter)

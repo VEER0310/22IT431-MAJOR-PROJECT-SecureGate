@@ -1,4 +1,5 @@
 const AuditLog = require('../models/AuditLog');
+const { getScopeFilter } = require('../utils/scopeFilter');
 
 const getAuditLogs = async (req, res, next) => {
     try {
@@ -13,11 +14,9 @@ const getAuditLogs = async (req, res, next) => {
             if (to) filter.timestamp.$lte = new Date(to);
         }
 
-        // Data scoping: non-admin users see only their own audit trail
-        const role = req.user.role?.name;
-        if (role !== 'Super Admin' && role !== 'Admin') {
-            filter.actor = req.user._id;
-        }
+        // Data scoping using central helper
+        const scopeFilter = getScopeFilter(req.user, 'audit');
+        Object.assign(filter, scopeFilter);
 
         const total = await AuditLog.countDocuments(filter);
         const logs = await AuditLog.find(filter)

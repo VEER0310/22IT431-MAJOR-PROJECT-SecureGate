@@ -19,7 +19,6 @@ const accounts = [
     { name: 'Security Officer', email: 'security@securegate.com', password: 'Security@1234', roleName: 'Security' },
     { name: 'Receptionist', email: 'reception@securegate.com', password: 'Reception@1234', roleName: 'Receptionist' },
     { name: 'Employee User', email: 'employee@securegate.com', password: 'Employee@1234', roleName: 'Employee' },
-    { name: 'Visitor Host', email: 'host@securegate.com', password: 'Host@1234', roleName: 'Visitor Host' },
     { name: 'Demo Visitor', email: 'visitor@securegate.com', password: 'Visitor@1234', roleName: 'Visitor' },
 ];
 
@@ -28,8 +27,7 @@ const empDetails = {
     'HR': { dept: 'HR', desig: 'HR Manager', empId: 'EMP-HR-001' },
     'Security': { dept: 'Security', desig: 'Security Officer', empId: 'EMP-SEC-001' },
     'Receptionist': { dept: 'Operations', desig: 'Front Desk Executive', empId: 'EMP-REC-001' },
-    'Employee': { dept: 'R&D', desig: 'Software Engineer', empId: 'EMP-DEV-001' },
-    'Visitor Host': { dept: 'Operations', desig: 'Guest Relations Executive', empId: 'EMP-HOST-001' },
+    'Employee': { dept: 'R&D', desig: 'Software Engineer', empId: 'EMP-DEV-001' }
 };
 
 async function main() {

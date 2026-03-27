@@ -17,6 +17,7 @@ import Holidays from './pages/Holidays';
 import Reports from './pages/Reports';
 import AuditLogs from './pages/AuditLogs';
 import ReceptionKiosk from './pages/ReceptionKiosk';
+import Cafeteria from './pages/Cafeteria';
 
 // Visitor Portal Pages
 import VisitorLogin from './pages/visitor/VisitorLogin';
@@ -28,7 +29,7 @@ import VisitorVisitDetail from './pages/visitor/VisitorVisitDetail';
 import VisitorProfile from './pages/visitor/VisitorProfile';
 import VisitorNotifications from './pages/visitor/VisitorNotifications';
 
-const allRoles = ['Super Admin', 'Admin', 'HR', 'Security', 'Receptionist', 'Employee', 'Visitor Host'];
+const allRoles = ['Super Admin', 'Admin', 'HR', 'Security', 'Receptionist', 'Employee'];
 const adminRoles = ['Super Admin', 'Admin'];
 const hrRoles = ['Super Admin', 'Admin', 'HR'];
 const securityRoles = ['Super Admin', 'Admin', 'Security'];
@@ -81,18 +82,20 @@ export default function App() {
             <Route path="/visitor/visits/:id" element={<VisitorRoute><VisitorVisitDetail /></VisitorRoute>} />
             <Route path="/visitor/profile" element={<VisitorRoute><VisitorProfile /></VisitorRoute>} />
             <Route path="/visitor/notifications" element={<VisitorRoute><VisitorNotifications /></VisitorRoute>} />
+            <Route path="/visitor/simulate" element={<VisitorRoute><DeviceSimulation /></VisitorRoute>} />
 
             {/* Admin/Employee Dashboard Routes */}
             <Route path="/dashboard" element={<LayoutWrapper roles={allRoles}><Dashboard /></LayoutWrapper>} />
             <Route path="/users" element={<LayoutWrapper roles={adminRoles}><Users /></LayoutWrapper>} />
             <Route path="/employees" element={<LayoutWrapper roles={hrRoles}><Employees /></LayoutWrapper>} />
-            <Route path="/visitors" element={<LayoutWrapper roles={[...securityRoles, 'Receptionist', 'Visitor Host']}><Visitors /></LayoutWrapper>} />
+            <Route path="/visitors" element={<LayoutWrapper roles={[...securityRoles, 'Receptionist']}><Visitors /></LayoutWrapper>} />
             <Route path="/visits" element={<LayoutWrapper roles={allRoles}><Visits /></LayoutWrapper>} />
             <Route path="/visits/new" element={<LayoutWrapper roles={allRoles}><Visits /></LayoutWrapper>} />
             <Route path="/access/zones" element={<LayoutWrapper roles={securityRoles}><AccessZones /></LayoutWrapper>} />
             <Route path="/access/policies" element={<LayoutWrapper roles={securityRoles}><AccessPolicies /></LayoutWrapper>} />
             <Route path="/attendance" element={<LayoutWrapper roles={[...hrRoles, 'Employee']}><Attendance /></LayoutWrapper>} />
-            <Route path="/devices" element={<LayoutWrapper roles={securityRoles}><DeviceSimulation /></LayoutWrapper>} />
+            <Route path="/cafeteria" element={<LayoutWrapper roles={allRoles}><Cafeteria /></LayoutWrapper>} />
+            <Route path="/devices" element={<LayoutWrapper roles={allRoles}><DeviceSimulation /></LayoutWrapper>} />
             <Route path="/shifts" element={<LayoutWrapper roles={hrRoles}><Shifts /></LayoutWrapper>} />
             <Route path="/holidays" element={<LayoutWrapper roles={hrRoles}><Holidays /></LayoutWrapper>} />
             <Route path="/reports" element={<LayoutWrapper roles={[...adminRoles, 'HR', 'Security', 'Receptionist']}><Reports /></LayoutWrapper>} />

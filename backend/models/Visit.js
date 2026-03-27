@@ -11,6 +11,10 @@ const visitSchema = new mongoose.Schema({
         ref: 'User',
         required: true
     },
+    delegatedTo: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    },
     purpose: {
         type: String,
         required: [true, 'Purpose of visit is required'],
@@ -41,10 +45,10 @@ const visitSchema = new mongoose.Schema({
     qrCode: {
         type: String
     },
-    zone: {
+    zones: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'AccessZone'
-    },
+    }],
     escort: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'User'

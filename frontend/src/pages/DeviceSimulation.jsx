@@ -3,9 +3,13 @@ import api from '../services/api';
 import { useToast } from '../components/Toast';
 import { useSocket } from '../context/SocketContext';
 
+import { useAuth } from '../context/AuthContext';
+
 export default function DeviceSimulation() {
     const [form, setForm] = useState({ deviceType: 'biometric', deviceId: 'BIO-001', userId: '', visitorId: '', zoneId: '', eventType: 'entry' });
+    const [personType, setPersonType] = useState('employee');
     const [users, setUsers] = useState([]);
+    const [visitors, setVisitors] = useState([]);
     const [zones, setZones] = useState([]);
     const [events, setEvents] = useState([]);
     const [result, setResult] = useState(null);
@@ -13,15 +17,68 @@ export default function DeviceSimulation() {
     const toast = useToast();
     const { socket } = useSocket();
 
+    const { user } = useAuth();
+    const isEmployee = user?.role?.name === 'Employee';
+    const isVisitor = user?.role?.name === 'Visitor';
+    const [activeVisit, setActiveVisit] = useState(null);
+
     useEffect(() => {
-        const fetch = async () => {
+        const fetchData = async () => {
             try {
-                const [u, z, e] = await Promise.all([api.get('/users'), api.get('/access/zones'), api.get('/devices/events?limit=20')]);
-                setUsers(u.data.users || []); setZones(z.data || []); setEvents(e.data.events || []);
+                if (isVisitor) {
+                    const [dashboardRes, eventsRes] = await Promise.all([
+                        api.get('/visitor/dashboard'),
+                        api.get('/devices/events?limit=20')
+                    ]);
+                    const active = dashboardRes.data.active;
+                    setActiveVisit(active);
+                    setEvents(eventsRes.data.events || []);
+                    setPersonType('visitor');
+                    if (active) {
+                        setZones(active.zones || []);
+                        if (active.zones?.length > 0) {
+                            setForm(f => ({ ...f, zoneId: active.zones[0]._id, visitorId: active.visitor?._id || active.visitor }));
+                        }
+                    }
+                    return; // Visitor initialization complete
+                }
+
+                const [u, z, v, myVisits] = await Promise.all([
+                    api.get('/users'), 
+                    api.get('/access/zones'), 
+                    api.get('/visitors'),
+                    isEmployee ? api.get('/visits') : Promise.resolve({ data: [] })
+                ]);
+                const allUsers = u.data.users || [];
+                setUsers(allUsers);
+                setZones(z.data || []); 
+                
+                if (isEmployee) {
+                    // Include any active visits for this employee (scheduled, approved, checked-in, overstayed)
+                    const visitsArr = Array.isArray(myVisits.data) ? myVisits.data : (myVisits.data.visits || []);
+                    const hostedVisitorIds = visitsArr
+                        .filter(v => ['scheduled', 'approved', 'checked-in', 'overstayed'].includes(v.status))
+                        .map(v => v.visitor?._id || v.visitor);
+                    
+                    setVisitors((v.data.visitors || []).filter(vis => hostedVisitorIds.includes(vis._id)));
+                } else {
+                    setVisitors(v.data.visitors || []);
+                }
+                
+                if (isEmployee) {
+                    setPersonType('employee');
+                    setForm(prev => ({ ...prev, userId: user._id }));
+                } else {
+                    const firstUser = allUsers.find(u => u.role?.name !== 'Super Admin');
+                    if (firstUser) setForm(prev => ({ ...prev, userId: firstUser._id }));
+                }
+                
+                const e = await api.get('/devices/events?limit=20');
+                setEvents(e.data.events || []);
             } catch (e) { /* ignore */ }
         };
-        fetch();
-    }, []);
+        fetchData();
+    }, [isEmployee, isVisitor, user]);
 
     useEffect(() => {
         if (!socket) return;
@@ -70,10 +127,71 @@ export default function DeviceSimulation() {
                             <select value={form.zoneId} onChange={e => setForm({ ...form, zoneId: e.target.value })} className="input-field" required>
                                 <option value="">Select zone</option>{zones.map(z => <option key={z._id} value={z._id}>{z.name}</option>)}
                             </select></div>
-                        <div><label className="block text-sm font-medium mb-1">User (Employee)</label>
-                            <select value={form.userId} onChange={e => setForm({ ...form, userId: e.target.value, visitorId: '' })} className="input-field">
-                                <option value="">Select user</option>{users.map(u => <option key={u._id} value={u._id}>{u.name} ({u.email})</option>)}
-                            </select></div>
+                        {!isVisitor && (
+                            <div className="flex gap-4 mb-2">
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                    <input type="radio" checked={personType === 'employee'} onChange={() => { setPersonType('employee'); setForm({ ...form, visitorId: '', userId: isEmployee ? user._id : '' }) }} /> Employee
+                                </label>
+                                <label className="flex items-center gap-2 cursor-pointer">
+                                    <input type="radio" checked={personType === 'visitor'} onChange={() => { setPersonType('visitor'); setForm({ ...form, userId: '' }) }} /> Visitor
+                                </label>
+                            </div>
+                        )}
+                        {personType === 'employee' ? (
+                            <div>
+                                <label className="block text-sm font-medium mb-1">Select Employee *</label>
+                                {isEmployee ? (
+                                    <div className="input-field bg-gray-100 dark:bg-gray-800/50 opacity-100 flex items-center gap-2">
+                                        <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                                        {user.name} (You)
+                                    </div>
+                                ) : (
+                                    <select 
+                                        value={form.userId} 
+                                        onChange={e => setForm({ ...form, userId: e.target.value })} 
+                                        className="input-field" 
+                                        required
+                                    >
+                                        <option value="">Select an employee</option>
+                                        {users.filter(u => {
+                                            if (u.role?.name === 'Visitor') return false; 
+                                            if (user.role?.name === 'Super Admin') return true;
+                                            return u.role?.name !== 'Super Admin';
+                                        }).map(u => (
+                                            <option key={u._id} value={u._id}>{u.name} ({u.role?.name})</option>
+                                        ))}
+                                    </select>
+                                )}
+                            </div>
+                        ) : (
+                            <div>
+                                <label className="block text-sm font-medium mb-1">Select Visitor *</label>
+                                {isVisitor ? (
+                                    activeVisit ? (
+                                        <div className="input-field bg-gray-100 dark:bg-gray-800/50 opacity-100 flex items-center gap-2">
+                                            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                                            {activeVisit.visitor.name} (You)
+                                        </div>
+                                    ) : (
+                                        <div className="p-2 text-sm text-red-500 bg-red-50 dark:bg-red-900/20 rounded">
+                                            You do not have an active visit to simulate.
+                                        </div>
+                                    )
+                                ) : (
+                                    <select 
+                                        value={form.visitorId} 
+                                        onChange={e => setForm({ ...form, visitorId: e.target.value })} 
+                                        className="input-field" 
+                                        required
+                                        disabled={isEmployee && visitors.length === 0}
+                                    >
+                                        <option value="">{isEmployee && visitors.length === 0 ? 'No active visitors' : 'Select visitor'}</option>
+                                        {visitors.map(v => <option key={v._id} value={v._id}>{v.name} ({v.company || 'Visitor'})</option>)}
+                                    </select>
+                                )}
+                                {isEmployee && visitors.length === 0 && <p className="text-[10px] text-amber-500 mt-1">You aren't hosting any active scheduled/checked-in visitors right now.</p>}
+                            </div>
+                        )}
                         <div><label className="block text-sm font-medium mb-1">Device ID</label>
                             <input value={form.deviceId} onChange={e => setForm({ ...form, deviceId: e.target.value })} className="input-field" /></div>
                         <button type="submit" disabled={loading} className="btn-primary w-full text-lg py-3">

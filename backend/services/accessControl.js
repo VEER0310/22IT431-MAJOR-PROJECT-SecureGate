@@ -85,6 +85,44 @@ const validateAccess = async (userId, zoneId) => {
     }
 };
 
+// Check if visitor has access to a zone based on active visits
+const validateVisitorAccess = async (visitorId, zoneId) => {
+    try {
+        const zone = await AccessZone.findById(zoneId);
+        if (!zone || !zone.isActive) {
+            return { allowed: false, reason: 'Zone not found or inactive' };
+        }
+
+        const Visit = require('../models/Visit'); // Require here to avoid circular dependencies if any
+        const now = new Date();
+
+        // Find an active visit
+        const activeVisit = await Visit.findOne({
+            visitor: visitorId,
+            status: { $in: ['checked-in', 'approved', 'overstayed'] },
+            scheduledIn: { $lte: new Date(now.getTime() + 30 * 60000) }, // allow 30 min early
+            scheduledOut: { $gte: new Date(now.getTime() - 60 * 60000) } // allow up to 1 hr overstay logic
+        });
+
+        if (!activeVisit) {
+            return { allowed: false, reason: 'No active or valid visit found for current time' };
+        }
+
+        // Zone validation: allow if ANY visit zones match OR if it's a common area
+        const isAssignedZone = activeVisit.zones && activeVisit.zones.some(z => z.toString() === zoneId.toString());
+        const isCommonZone = zone.name === 'Main Gate' || zone.name === 'Reception Area';
+
+        if (!isAssignedZone && !isCommonZone) {
+            return { allowed: false, reason: `Visitor not allowed in zone: ${zone.name}` };
+        }
+
+        return { allowed: true, reason: 'Visitor access granted' };
+    } catch (error) {
+        console.error('Visitor access validation error:', error.message);
+        return { allowed: false, reason: 'System error during visitor validation' };
+    }
+};
+
 // Anti-passback check — cannot enter twice without exit
 const checkAntiPassback = async (userId, zoneId, eventType) => {
     try {
@@ -115,4 +153,32 @@ const checkAntiPassback = async (userId, zoneId, eventType) => {
     }
 };
 
-module.exports = { validateAccess, checkAntiPassback };
+// Anti-passback for visitors
+const checkVisitorAntiPassback = async (visitorId, zoneId, eventType) => {
+    try {
+        const lastEvent = await DeviceEvent.findOne({
+            visitorId,
+            zone: zoneId,
+            eventType: { $in: ['entry', 'exit'] }
+        }).sort({ timestamp: -1 });
+
+        if (!lastEvent) {
+            return eventType === 'entry' ? { allowed: true } : { allowed: false, reason: 'No entry record found for exit' };
+        }
+
+        if (eventType === 'entry' && lastEvent.eventType === 'entry') {
+            return { allowed: false, reason: 'Anti-passback violation: visitor already inside' };
+        }
+
+        if (eventType === 'exit' && lastEvent.eventType === 'exit') {
+            return { allowed: false, reason: 'Anti-passback violation: visitor already outside' };
+        }
+
+        return { allowed: true };
+    } catch (error) {
+        console.error('Visitor anti-passback check error:', error.message);
+        return { allowed: true };
+    }
+};
+
+module.exports = { validateAccess, validateVisitorAccess, checkAntiPassback, checkVisitorAntiPassback };
